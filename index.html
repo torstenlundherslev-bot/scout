@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Mission: Password Leak – Spejder Login</title>
+<style>
+  :root{
+    --brand-green:#2a7d3b;
+    --brand-light:#eaf4ed;
+    --brand-accent:#ffd24a;
+    --ink:#112;
+    --muted:#6c7a73;
+    --ok:#25a55b;
+    --maybe:#e0a800;
+    --nope:#9aa3a0;
+    --danger:#c0392b;
+    --card-bg: rgba(255,255,255,0.9);
+  }
+  body{
+    margin:0;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, "Helvetica Neue", Arial, "Noto Sans", "Liberation Sans", sans-serif;
+    color:var(--ink);
+    background: radial-gradient(1200px 600px at 20% 0%, #3e9a51 0%, #1f6a33 55%, #144826 100%) fixed;
+    background-attachment: fixed; min-height:100vh; display:grid; grid-template-rows:auto 1fr auto; }
+  header{ background:linear-gradient( to bottom, rgba(0,0,0,.25), rgba(0,0,0,.1) ); color:#fff; padding:1rem 1.25rem; display:flex; align-items:center; gap:1rem; flex-wrap:wrap; }
+  header .logo{ display:inline-flex; align-items:center; gap:.6rem; font-weight:700; letter-spacing:.2px; font-size:1.1rem; }
+  header .logo .mark{ width:28px; height:28px; border-radius:50%; background: conic-gradient(from 220deg, #fff 0 25%, var(--brand-accent) 0 50%, #fff 0 75%, var(--brand-accent) 0); box-shadow:0 0 0 2px rgba(255,255,255,.35) inset; }
+  header nav{ margin-left:auto; display:flex; gap:1rem; }
+  header nav a{ color:#fff; text-decoration:none; opacity:.9 }
+  header nav a:hover{ opacity:1; text-decoration:underline; }
+  .hero{ color:#fff; padding:2.5rem 1.25rem 1rem; }
+  .hero h1{ margin:.2rem 0 0; font-size:clamp(1.6rem, 2.5vw + 1rem, 2.6rem); font-weight:800 }
+  .hero p{ opacity:.92; max-width:70ch }
+  .wrap{ display:grid; place-items:start center; padding: 0 1.25rem 3rem; }
+  .card{ width:min(820px, 100%); background:var(--card-bg); border-radius:18px; box-shadow: 0 24px 80px rgba(0,0,0,.25); padding: clamp(1rem, 2.5vw, 1.75rem); display:grid; gap:1rem; }
+  .login-row{ display:grid; gap:.75rem; grid-template-columns: 1fr auto; align-items:end }
+  .login-row label{ font-weight:700 }
+  input[type=password], input[type=text]{ width:100%; padding:.9rem 1rem; border-radius:10px; border:1px solid #d8e0da; font-size:1rem; outline:none; transition:.15s; background:#fff; }
+  input:focus{ border-color:#6bbf84; box-shadow: 0 0 0 3px rgba(60,150,88,.15) }
+  .btn{ appearance:none; border:0; border-radius:10px; padding:.9rem 1.1rem; background:linear-gradient(180deg, #3aa95d, #2e8a4a); color:#fff; font-weight:700; cursor:pointer; letter-spacing:.2px; box-shadow: 0 6px 14px rgba(34,116,60,.4); }
+  .btn:disabled{ opacity:.6; cursor:not-allowed }
+  .ghost{ background:#f0f4f2; color:#173; box-shadow:none; border:1px solid #d8e0da }
+  .danger{ background:linear-gradient(180deg, #e14d44, #c0392b); box-shadow:0 6px 14px rgba(192,57,43,.35) }
+  .status{ padding:.75rem 1rem; border-radius:10px; border:1px dashed #cfe5d6; background:#f3fbf5; color:#114; }
+  .status.error{ background:#fff4f3; border-color:#f0c6c1; color:#4a1c19 }
+  .badges{ display:flex; flex-wrap:wrap; gap:.35rem; align-items:center }
+  .badge{ display:inline-flex; align-items:center; justify-content:center; min-width:26px; height:32px; padding:0 .45rem; border-radius:8px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; font-weight:700; letter-spacing:.3px; color:#fff; }
+  .ok{ background:var(--ok) } .maybe{ background:var(--maybe) } .nope{ background:var(--nope) }
+  .checklist{ display:grid; gap:.35rem; grid-template-columns: repeat(auto-fit,minmax(200px,1fr)) }
+  .check{ display:flex; gap:.5rem; align-items:center; padding:.4rem .6rem; border-radius:8px; background:#fff; border:1px solid #e6ece8 }
+  .check .dot{ width:10px; height:10px; border-radius:50% }
+  .true{ background:var(--ok) } .false{ background:#d0d6d3 }
+  .clues{ background:#fff; border:1px solid #e6ece8; border-radius:10px; padding:.75rem 1rem; display:grid; gap:.5rem }
+  .clues small{ color:var(--muted) }
+  footer{ color:#cfe5d6; padding:1.1rem 1.25rem; font-size:.9rem }
+  footer a{ color:#fff }
+</style>
+</head>
+<body>
+  <header>
+    <div class="logo"><span class="mark"></span> <span>KFUM‑inspireret Mockup</span></div>
+    <nav>
+      <a href="#login">Login</a>
+      <a href="#clues">Hints</a>
+      <a href="#about">Om</a>
+    </nav>
+  </header>
+  <section class="hero">
+    <h1>Mission: <em>Password Leak</em></h1>
+    <p>Prøv at logge ind – som gode “social engineers” samler I små spor fra omgivelser og opgaver. Systemet giver jer
+       visuelle hints på hvert tegn samt generelle råd om stærke koder.</p>
+  </section>
+  <main class="wrap" id="login">
+    <div class="card">
+      <div class="login-row">
+        <div>
+          <label for="pwd">Adgangskode</label>
+          <div style="display:grid; grid-template-columns:1fr auto; gap:.5rem;">
+            <input id="pwd" type="password" inputmode="text" placeholder="Skriv password og tryk Prøv login" />
+            <button class="ghost" id="toggle">Vis</button>
+          </div>
+        </div>
+        <div style="display:flex; gap:.5rem;">
+          <button class="btn" id="tryBtn">Prøv login</button>
+          <button class="btn ghost" id="hintBtn">Få social‑hint</button>
+          <button class="btn danger" id="resetBtn">Nulstil</button>
+        </div>
+      </div>
+      <div class="status" id="status">Indtast et bud og vælg <strong>Prøv login</strong>. Farvekoder pr. tegn: <span class="badge ok">✓</span> korrekt, <span class="badge maybe">?</span> findes andet sted, <span class="badge nope">×</span> findes ikke.</div>
+      <div>
+        <strong>Feedback pr. tegn</strong>
+        <div class="badges" id="perChar"></div>
+      </div>
+      <div class="checklist" aria-live="polite">
+        <div class="check"><span class="dot" id="lenDot"></span> Længde matcher</div>
+        <div class="check"><span class="dot" id="upperDot"></span> Indeholder stort bogstav</div>
+        <div class="check"><span class="dot" id="lowerDot"></span> Indeholder lille bogstav</div>
+        <div class="check"><span class="dot" id="digitDot"></span> Indeholder tal</div>
+        <div class="check"><span class="dot" id="symDot"></span> Indeholder symbol (!?@#$…)</div>
+      </div>
+      <div class="clues" id="clues">
+        <strong>Social‑engineering hints</strong>
+        <div id="clueList"></div>
+        <small>Tip: Læg mærke til vaner – årstal, farver, kælenavne, “!” til sidst, store begyndelsesbogstaver …</small>
+      </div>
+    </div>
+  </main>
+  <footer id="about">Mockup – baggrundstema og farver er inspireret af KFUM Spejder Taulov’s visuelle udtryk (ingen kopierede aktiver).</footer>
+<script>
+  const SECRET = "GreenFox2025!"; // Ændr til jeres kode
+  const CLUES = [
+    "Maskottens navn (fra spejderturen) indgår.",
+    "En farve, mange af jer genkender, står først.",
+    "Årstallet for årets sommerlejr er med.",
+    "Start med stort begyndelsesbogstav.",
+    "Til allersidst står et symbol.",
+    "Ingen mellemrum – alt i ét."
+  ];
+  const el = (id) => document.getElementById(id);
+  function analyseAttempt(guess, secret){
+    const res = []; const s = secret.split(""); const g = guess.split(""); const used = Array(s.length).fill(false);
+    for(let i=0;i<g.length;i++){ if(i<s.length && g[i]===s[i]){ res[i]={state:"ok",char:g[i]}; used[i]=true; } }
+    for(let i=0;i<g.length;i++){ if(res[i]) continue; let f=false; for(let j=0;j<s.length;j++){ if(!used[j] && g[i]===s[j]){ f=true; used[j]=true; break; } }
+      res[i]={state:f?"maybe":"nope",char:g[i]}; }
+    return res;
+  }
+  function setDot(id, ok){ const d = el(id); d.className = "dot "+(ok?"true":"false"); }
+  function updateChecklist(guess, secret){
+    setDot("lenDot", guess.length===secret.length);
+    setDot("upperDot", /[A-ZÆØÅ]/.test(guess));
+    setDot("lowerDot", /[a-zæøå]/.test(guess));
+    setDot("digitDot", /[0-9]/.test(guess));
+    setDot("symDot", /[^0-9A-Za-zÆØÅæøå]/.test(guess));
+  }
+  function renderBadges(items, secretLen){
+    const wrap = el("perChar"); wrap.innerHTML = "";
+    items.forEach(({state,char})=>{ const b=document.createElement("span"); b.className=`badge ${state}`; b.textContent=char; b.title=state; wrap.appendChild(b); });
+    for(let i=items.length;i<secretLen;i++){ const b=document.createElement("span"); b.className="badge nope"; b.textContent="•"; b.title="mangler"; wrap.appendChild(b); }
+  }
+  function successFlash(msg){ const s=el("status"); s.className="status"; s.innerHTML="✅ "+msg; document.body.animate([{filter:"saturate(1.0)"},{filter:"saturate(1.6)"}],{duration:400,iterations:1}); }
+  function errorFlash(msg){ const s=el("status"); s.className="status error"; s.innerHTML="⛔ "+msg; }
+  let clueIndex = 0;
+  el("tryBtn").addEventListener("click", ()=>{
+    const guess = el("pwd").value; if(!guess){ errorFlash("Skriv først et bud."); return; }
+    if(guess===SECRET){ renderBadges(analyseAttempt(guess,SECRET), SECRET.length); updateChecklist(guess,SECRET); successFlash("Korrekt! I har låst systemet op 🎉");
+      el("pwd").disabled=true; el("tryBtn").disabled=true; el("hintBtn").disabled=true; return; }
+    const res = analyseAttempt(guess,SECRET); renderBadges(res, SECRET.length); updateChecklist(guess,SECRET);
+    const rightPlace = res.filter(x=>x.state==="ok").length; const exists = res.filter(x=>x.state==="maybe").length;
+    errorFlash(`Forkert – ${rightPlace} tegn på korrekt plads, ${exists} korrekte tegn på forkert plads.`);
+  });
+  el("hintBtn").addEventListener("click", ()=>{ if(clueIndex>=CLUES.length){ errorFlash("Ingen flere hints – prøv med de oplysninger I har!"); return; }
+    const c=document.createElement("div"); c.textContent="• "+CLUES[clueIndex++]; el("clueList").appendChild(c); const s=el("status"); s.className="status"; s.innerHTML="ℹ️  Nyt social‑hint tilføjet."; });
+  el("resetBtn").addEventListener("click", ()=>{ el("pwd").value=""; el("pwd").disabled=false; el("tryBtn").disabled=false; el("hintBtn").disabled=false; el("perChar").innerHTML=""; el("clueList").innerHTML=""; clueIndex=0; updateChecklist("",SECRET); const s=el("status"); s.className="status"; s.innerHTML="Indtast et bud og vælg <strong>Prøv login</strong>."; });
+  el("toggle").addEventListener("click", (e)=>{ e.preventDefault(); const f=el("pwd"); f.type = (f.type==="password")?"text":"password"; el("toggle").textContent = (f.type==="password")?"Vis":"Skjul"; });
+  el("pwd").addEventListener("input", (e)=> updateChecklist(e.target.value, SECRET));
+  // Skjult leder-genvej: ALT + A viser password i statusfelt
+  window.addEventListener("keydown", (ev)=>{ if(ev.altKey && (ev.key.toLowerCase()==='a')){ const s=el("status"); s.className="status"; s.innerHTML = `🔐 Admin-hint: <code>${SECRET.replace(/</g,'&lt;')}</code>`; } });
+</script>
+</body>
+</html>
